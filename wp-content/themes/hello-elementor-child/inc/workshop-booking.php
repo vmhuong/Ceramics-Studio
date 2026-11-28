@@ -497,7 +497,7 @@ function bv_ajax_book_workshop() {
 	// Build VietQR payload using gateway settings
 	$vietqr_settings = get_option( 'woocommerce_vietqr_settings', [] );
 	$bank_id         = $vietqr_settings['bank_id'] ?? 'MB';
-	$account_no      = $vietqr_settings['account_no'] ?? '0363292271';
+	$account_no      = $vietqr_settings['account_no'] ?? '96813052005';
 	$account_name    = $vietqr_settings['account_name'] ?? 'VU MANH HUONG';
 	$prefix          = $vietqr_settings['prefix'] ?? 'HD';
 	$template        = $vietqr_settings['template'] ?? 'compact2';

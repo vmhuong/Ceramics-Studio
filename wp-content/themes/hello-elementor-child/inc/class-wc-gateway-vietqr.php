@@ -39,7 +39,7 @@ function bv_define_vietqr_class() {
 			$this->title        = $this->get_option( 'title', 'Chuyển khoản VietQR (Quét mã tự động)' );
 			$this->description  = $this->get_option( 'description', 'Quét mã QR bằng bất kỳ ứng dụng ngân hàng nào để thanh toán nhanh chóng và chính xác.' );
 			$this->bank_id      = $this->get_option( 'bank_id', 'MB' );
-			$this->account_no   = $this->get_option( 'account_no', '0363292271' );
+			$this->account_no   = $this->get_option( 'account_no', '96813052005' );
 			$this->account_name = $this->get_option( 'account_name', 'VU MANH HUONG' );
 			$this->template     = $this->get_option( 'template', 'compact2' );
 			$this->prefix       = $this->get_option( 'prefix', 'HD' );
@@ -95,7 +95,7 @@ function bv_define_vietqr_class() {
 					'title'       => 'Số tài khoản',
 					'type'        => 'text',
 					'description' => 'Số tài khoản ngân hàng thụ hưởng.',
-					'default'     => '0363292271',
+					'default'     => '96813052005',
 				],
 				'account_name' => [
 					'title'       => 'Tên chủ tài khoản',
