@@ -1,35 +1,35 @@
-# Ceramic Studio — E-Commerce & Workshop Booking Platform
+# Ceramic Studio — Hệ thống Thương mại Điện tử & Đặt lịch Workshop
 
-A containerized **E-Commerce & Workshop Booking** web application built on **WordPress + WooCommerce**, featuring custom **VietQR** payment & bank webhook automation, timed workshop slot reservations, transactional SMTP emails, **Redis** object caching, **Docker** multi-service orchestration, and **GitHub Actions CI/CD**.
+Website bán đồ gốm thủ công và đặt lịch trải nghiệm Workshop làm gốm được đóng gói bằng **Docker**, xây dựng trên nền tảng **WordPress + WooCommerce** với các module tùy biến chuyên sâu: thanh toán **VietQR** tự động qua **Webhook**, giữ chỗ workshop theo thời gian thực, luồng email giao dịch theo sự kiện, **Redis Object Cache** và quy trình **CI/CD với GitHub Actions**.
 
-> **Note for Technical Reviewers / Recruiters:**  
-> Because the PHP runtime image (`php:8.1-fpm-alpine`) mounts the repository directly without bundling WordPress core, standard WordPress core files are included for one-command Docker deployment. **All custom application logic, infrastructure, and automation code** are located in:
-> - [`wp-content/themes/hello-elementor-child/`](wp-content/themes/hello-elementor-child/) — Custom PHP backend modules, REST API endpoints, WooCommerce hooks, and frontend JS/CSS
-> - [`.docker/`](.docker/) — Custom `Dockerfile` & tuned configs for Nginx, PHP-FPM (`OPcache` + `redis`), MariaDB, and Redis
-> - [`.github/workflows/`](.github/workflows/) — Automated CI checks and production CD pipeline
-> - [`scripts/`](scripts/) — Database backup (`backup-db.sh`) and Docker management scripts
+> **Lưu ý dành cho Nhà tuyển dụng / Người đánh giá kỹ thuật:**  
+> Do image PHP (`php:8.1-fpm-alpine`) mount trực tiếp thư mục mã nguồn mà không đóng gói sẵn lõi WordPress, repo có bao gồm WordPress core để có thể chạy ngay bằng một lệnh Docker. **Toàn bộ mã nguồn nghiệp vụ, hạ tầng và tự động hóa do mình tự thiết kế và phát triển** nằm tại:
+> - [`wp-content/themes/hello-elementor-child/`](wp-content/themes/hello-elementor-child/) — Các module backend PHP tùy biến, REST API Webhook, WooCommerce hooks và JS/CSS
+> - [`.docker/`](.docker/) — `Dockerfile` và cấu hình tối ưu cho Nginx, PHP-FPM (`OPcache` + `redis`), MariaDB, Redis
+> - [`.github/workflows/`](.github/workflows/) — Pipeline kiểm thử tự động (CI) và triển khai Production (CD)
+> - [`scripts/`](scripts/) — Script sao lưu database tự động (`backup-db.sh`) và tiện ích quản lý Docker
 
 ---
 
-## System Architecture
+## Kiến trúc hệ thống
 
 ```text
                     ┌──────────────────────────────┐
-                    │   Clients / SePay Webhook    │
+                    │ Người dùng / SePay Webhook   │
                     └──────────────┬───────────────┘
                                    │ HTTP / HTTPS
                                    ▼
                     ┌──────────────────────────────┐
                     │       Nginx (Reverse Proxy)  │
-                    │  Static Cache & FastCGI Pass │
+                    │  Cache file tĩnh & FastCGI   │
                     └──────────────┬───────────────┘
                                    │ :9000
                                    ▼
 ┌─────────────────────────────────────────────────────────────────────┐
 │                 PHP 8.1-FPM (OPcache + phpredis)                    │
-│  • Custom VietQR Gateway & REST Webhook (/wp-json/sepay/v1/webhook) │
-│  • Workshop Slot Reservation & 10-min Auto-Release Scheduler        │
-│  • Event-driven Transactional SMTP Email Dispatcher                 │
+│  • Cổng VietQR tùy biến & REST Webhook (/wp-json/sepay/v1/webhook)  │
+│  • Đặt lịch Workshop & Tự động giải phóng chỗ quá hạn 10 phút       │
+│  • Điều phối Email giao dịch SMTP theo trạng thái thanh toán        │
 └──────────────┬───────────────────────────────────┬──────────────────┘
                │                                   │
                ▼                                   ▼
@@ -40,95 +40,95 @@ A containerized **E-Commerce & Workshop Booking** web application built on **Wor
 
 ---
 
-## Engineering Highlights
+## Điểm nhấn kỹ thuật (Engineering Highlights)
 
-### 1. Automated VietQR Payment Gateway & Bank Webhook
-* **Custom Gateway** ([`class-wc-gateway-vietqr.php`](wp-content/themes/hello-elementor-child/inc/class-wc-gateway-vietqr.php)): Generates dynamic VietQR payment codes with exact order amounts and transfer memos, holding unpaid orders in `on-hold` / `pending` state instead of prematurely confirming them.
-* **Webhook Listener** ([`class-wc-vietqr-webhook.php`](wp-content/themes/hello-elementor-child/inc/class-wc-vietqr-webhook.php)): Exposes REST endpoints (`/wp-json/sepay/v1/webhook` & `/wp-json/bv-vietqr/v1/webhook`) compatible with SePay/Casso payloads:
-  * Authenticates requests via `Authorization: Bearer` / `X-API-Key` using timing-safe `hash_equals()`.
-  * Parses order IDs from bank transfer memos, validates transfer amounts against order totals, and automatically transitions orders to `processing` (physical goods) or `completed` (virtual workshop tickets).
+### 1. Cổng thanh toán VietQR & Xử lý Webhook ngân hàng tự động
+* **Cổng thanh toán tùy biến** ([`class-wc-gateway-vietqr.php`](wp-content/themes/hello-elementor-child/inc/class-wc-gateway-vietqr.php)): Sinh mã VietQR động kèm đúng số tiền và nội dung chuyển khoản theo mã đơn; giữ đơn chưa thanh toán ở trạng thái `on-hold` / `pending` thay vì xác nhận đặt hàng sớm.
+* **Webhook Listener** ([`class-wc-vietqr-webhook.php`](wp-content/themes/hello-elementor-child/inc/class-wc-vietqr-webhook.php)): Cung cấp REST API (`/wp-json/sepay/v1/webhook` và `/wp-json/bv-vietqr/v1/webhook`) tương thích payload của SePay/Casso:
+  * Xác thực request qua `Authorization: Bearer` / `X-API-Key` bằng hàm `hash_equals()` chống timing attack.
+  * Tách mã đơn hàng từ nội dung chuyển khoản bằng Regex, đối soát số tiền thực nhận với tổng đơn hàng và tự động chuyển trạng thái sang `processing` (đơn hàng vật lý) hoặc `completed` (vé workshop).
 
-### 2. Workshop Scheduling & Timed Slot Reservation
-* **Booking & Seat Management** ([`workshop-booking.php`](wp-content/themes/hello-elementor-child/inc/workshop-booking.php), [`admin-workshop-schedule.php`](wp-content/themes/hello-elementor-child/inc/admin-workshop-schedule.php)): Tracks available capacity per date and time slot, plus an admin schedule dashboard.
-* **Auto-Release Unpaid Reservations**: Reserves seats immediately when a QR checkout is initiated and schedules a background event (`wp_schedule_single_event` + cron sweep) to automatically release seats if a `pending` workshop order remains unpaid after **10 minutes**.
+### 2. Đặt lịch Workshop & Cơ chế tự động nhả chỗ (Timeout Reservation)
+* **Quản lý lịch & sức chứa** ([`workshop-booking.php`](wp-content/themes/hello-elementor-child/inc/workshop-booking.php), [`admin-workshop-schedule.php`](wp-content/themes/hello-elementor-child/inc/admin-workshop-schedule.php)): Theo dõi số chỗ trống theo từng ngày/ca học và giao diện quản trị lịch cho xưởng.
+* **Giải phóng chỗ quá hạn**: Giữ chỗ ngay khi khách tạo mã QR thanh toán và lên lịch tác vụ nền (`wp_schedule_single_event` + cron quét định kỳ) để tự động hủy giữ chỗ nếu đơn `pending` quá **10 phút** chưa thanh toán.
 
-### 3. Event-Driven Transactional Emails
-* **Payment-Aware Notifications** ([`emails.php`](wp-content/themes/hello-elementor-child/inc/emails.php)):
-  * Suppresses shop admin `new_order` alerts while a VietQR order is still unpaid (`on-hold`), preventing false order notifications.
-  * Sends the customer a **Waiting for Payment** email upon checkout, and dispatches **Payment Confirmed** (customer) + **New Order** (admin) emails only after the bank webhook confirms payment.
-  * Renders distinct branded HTML templates for **Ceramic Product Orders** vs. **Workshop Tickets**.
+### 3. Luồng Email giao dịch theo trạng thái thanh toán
+* **Thông báo chính xác theo sự kiện** ([`emails.php`](wp-content/themes/hello-elementor-child/inc/emails.php)):
+  * Chặn gửi email **Đơn hàng mới (`new_order`)** tới admin khi đơn VietQR mới chỉ đang chờ thanh toán (`on-hold`), tránh báo đơn ảo.
+  * Gửi khách **Email 1 (Chờ thanh toán)** lúc tạo đơn; chỉ khi Webhook xác nhận đã nhận tiền mới gửi **Email 2 (Thanh toán & Đặt hàng thành công)** cho khách và **Email Đơn hàng mới** cho shop.
+  * Tách riêng 2 mẫu giao diện email HTML chuyên nghiệp cho **Đơn hàng gốm** và **Vé Workshop**.
 
-### 4. Containerized Infrastructure, Performance & CI/CD
-* **Docker & Production Hardening** ([`docker-compose.yml`](docker-compose.yml), [`docker-compose.prod.yml`](docker-compose.prod.yml)): Separates development tools (`phpMyAdmin`) from production overrides, enforces container resource limits & healthchecks, and keeps secrets out of Git (`.env.example`).
-* **Performance Tuning** ([`performance.php`](wp-content/themes/hello-elementor-child/inc/performance.php)): Combines **Redis Object Cache**, **PHP OPcache**, and `filemtime()` asset cache-busting across theme stylesheets and scripts.
-* **CI/CD Pipelines**:
-  * **CI** ([`ci.yml`](.github/workflows/ci.yml)): Runs on every push/PR to lint all child-theme PHP files (`php -l`), validate `scripts/backup-db.sh` (`bash -n`), verify both Dev & Prod Docker Compose configs, and test-build the `wordpress` and `nginx` images.
-  * **CD** ([`deploy.yml`](.github/workflows/deploy.yml)): Gated production deployment via SSH that runs `./scripts/backup-db.sh` before pulling updates and recreating containers with `docker-compose.prod.yml`.
+### 4. Hạ tầng Docker, Tối ưu hiệu năng & CI/CD
+* **Docker Dev/Production** ([`docker-compose.yml`](docker-compose.yml), [`docker-compose.prod.yml`](docker-compose.prod.yml)): Tách biệt công cụ phát triển (`phpMyAdmin`) khỏi cấu hình Production, thiết lập `healthcheck`, giới hạn tài nguyên container và quản lý biến môi trường qua `.env.example`.
+* **Tối ưu hiệu năng** ([`performance.php`](wp-content/themes/hello-elementor-child/inc/performance.php)): Kết hợp **Redis Object Cache**, **PHP OPcache**, và gắn version tự động bằng `filemtime()` cho CSS/JS để tận dụng cache trình duyệt.
+* **Pipeline CI/CD với GitHub Actions**:
+  * **CI** ([`ci.yml`](.github/workflows/ci.yml)): Tự động kiểm tra cú pháp toàn bộ file PHP (`php -l`), kiểm tra script backup (`bash -n`), validate cấu hình Docker Compose (Dev & Prod) và build thử image `wordpress`, `nginx`.
+  * **CD** ([`deploy.yml`](.github/workflows/deploy.yml)): Triển khai an toàn lên VPS Production qua SSH (chạy `./scripts/backup-db.sh` sao lưu database trước khi cập nhật container bằng `docker-compose.prod.yml`).
 
 ---
 
-## Tech Stack
+## Công nghệ sử dụng (Tech Stack)
 
-| Layer | Technologies |
+| Thành phần | Công nghệ |
 | :--- | :--- |
 | **Backend & CMS** | PHP 8.1 (FPM + OPcache), WordPress, WooCommerce, Custom REST API |
 | **Frontend** | HTML5, CSS3, Vanilla JS / jQuery (AJAX Cart, Shopping Panels, Responsive UI) |
 | **Database & Cache** | MariaDB, Redis (Object Cache) |
-| **Web Server & Containers** | Nginx, Docker, Docker Compose (Dev & Production profiles) |
-| **Integrations** | VietQR API, SePay Bank Webhook, SMTP (`FluentSMTP`) |
-| **CI/CD & Tooling** | GitHub Actions, Bash Backup Scripts, Makefile |
+| **Web Server & Container** | Nginx, Docker, Docker Compose (Dev & Production) |
+| **Tích hợp bên thứ 3** | VietQR API, SePay Bank Webhook, SMTP (`FluentSMTP`) |
+| **CI/CD & Công cụ** | GitHub Actions, Bash Backup Script, Makefile |
 
 ---
 
-## Custom Code Map
+## Cấu trúc mã nguồn tùy biến
 
 ```text
 ├── .docker/
-│   ├── nginx/                       # Nginx Dockerfile & virtual host config
-│   ├── php/                         # PHP 8.1-FPM Dockerfile, local.ini, www.conf
-│   ├── mariadb/                     # MariaDB custom config
-│   └── redis/                       # Redis cache configuration
+│   ├── nginx/                       # Dockerfile & cấu hình Virtual Host Nginx
+│   ├── php/                         # Dockerfile PHP 8.1-FPM, local.ini, www.conf
+│   ├── mariadb/                     # Cấu hình MariaDB
+│   └── redis/                       # Cấu hình Redis Cache
 ├── .github/workflows/
-│   ├── ci.yml                       # Automated PHP/Bash lint & Docker build CI
-│   └── deploy.yml                   # Gated SSH deployment to Production VPS
+│   ├── ci.yml                       # CI: Lint PHP/Bash & test build Docker images
+│   └── deploy.yml                   # CD: Backup DB & deploy lên VPS Production qua SSH
 ├── scripts/
-│   ├── backup-db.sh                 # Automated MariaDB dump & rotation script
-│   └── docker.ps1                   # Windows PowerShell helper script
+│   ├── backup-db.sh                 # Script sao lưu MariaDB tự động
+│   └── docker.ps1                   # Script hỗ trợ Docker trên Windows PowerShell
 ├── wp-content/themes/hello-elementor-child/
 │   ├── inc/
-│   │   ├── class-wc-gateway-vietqr.php    # Custom VietQR payment gateway
-│   │   ├── class-wc-vietqr-webhook.php    # REST webhook handler for SePay/Casso
-│   │   ├── workshop-booking.php           # Booking flow & 10-min auto-release
-│   │   ├── admin-workshop-schedule.php    # Admin workshop capacity & schedule UI
-│   │   ├── emails.php                     # Transactional email routing & templates
-│   │   ├── commerce.php                   # WooCommerce cart/checkout customizations
-│   │   ├── shopping-panels.php            # Slide-over cart & quick-shop panels
-│   │   ├── product-detail.php             # Product gallery, variations & UI hooks
-│   │   └── performance.php                # Asset optimization & caching tweaks
-│   └── assets/                            # Custom CSS & JS (filemtime versioned)
-├── docker-compose.yml               # Local development stack
-├── docker-compose.prod.yml          # Production override (hardened ports & services)
-├── Makefile                         # Shortcut commands (make up, down, logs, etc.)
-└── .env.example                     # Environment variable template
+│   │   ├── class-wc-gateway-vietqr.php    # Cổng thanh toán VietQR tùy biến
+│   │   ├── class-wc-vietqr-webhook.php    # REST API nhận Webhook SePay/Casso
+│   │   ├── workshop-booking.php           # Đặt lịch Workshop & tự nhả chỗ sau 10 phút
+│   │   ├── admin-workshop-schedule.php    # Trang quản trị lịch & sức chứa Workshop
+│   │   ├── emails.php                     # Điều phối & mẫu Email giao dịch SMTP
+│   │   ├── commerce.php                   # Tùy biến giỏ hàng & thanh toán WooCommerce
+│   │   ├── shopping-panels.php            # Giỏ hàng trượt & panel mua nhanh
+│   │   ├── product-detail.php             # Trang chi tiết sản phẩm & biến thể
+│   │   └── performance.php                # Tối ưu tải trang & cache tài nguyên
+│   └── assets/                            # CSS & JS tùy biến (version bằng filemtime)
+├── docker-compose.yml               # Cấu hình Docker môi trường phát triển (Dev)
+├── docker-compose.prod.yml          # Cấu hình ghi đè cho môi trường Production
+├── Makefile                         # Các lệnh tắt (make up, down, logs, ...)
+└── .env.example                     # File mẫu biến môi trường
 ```
 
 ---
 
-## Quick Start (Local Development)
+## Hướng dẫn chạy nhanh (Local Development)
 
-1. **Create environment configuration:**
+1. **Tạo file cấu hình biến môi trường:**
    ```bash
    cp .env.example .env
    ```
-2. **Build and start all containers:**
+2. **Build và khởi động toàn bộ các service:**
    ```bash
    docker compose up -d --build
-   # Or using Make:
+   # Hoặc dùng Make:
    make up
    ```
-3. **Verify running services:**
+3. **Kiểm tra trạng thái các container:**
    ```bash
    docker compose ps
    ```
    * Website: `http://localhost:8080`
-   * phpMyAdmin *(Dev only)*: `http://localhost:8081`
+   * phpMyAdmin *(chỉ bật ở Dev)*: `http://localhost:8081`
