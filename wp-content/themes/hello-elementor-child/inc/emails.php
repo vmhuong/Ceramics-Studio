@@ -41,7 +41,31 @@ add_filter( 'woocommerce_email_order_items_args', function ( $args ) {
 	return $args;
 } );
 
-// 2. Avoid sending duplicate customer email when a Workshop order jumps from pending -> completed
+// 2. Hold New Order admin email for VietQR until payment is actually confirmed
+add_filter( 'woocommerce_email_enabled_new_order', function ( $enabled, $order ) {
+	if ( is_a( $order, 'WC_Order' ) && 'vietqr' === $order->get_payment_method() && $order->has_status( [ 'pending', 'on-hold' ] ) ) {
+		return false;
+	}
+	return $enabled;
+}, 10, 2 );
+
+add_action( 'woocommerce_order_status_on-hold_to_processing', function ( $order_id ) {
+	$mailer = WC()->mailer();
+	$emails = $mailer ? $mailer->get_emails() : [];
+	if ( isset( $emails['WC_Email_New_Order'] ) ) {
+		$emails['WC_Email_New_Order']->trigger( $order_id );
+	}
+}, 10, 1 );
+
+add_action( 'woocommerce_order_status_on-hold_to_completed', function ( $order_id ) {
+	$mailer = WC()->mailer();
+	$emails = $mailer ? $mailer->get_emails() : [];
+	if ( isset( $emails['WC_Email_New_Order'] ) ) {
+		$emails['WC_Email_New_Order']->trigger( $order_id );
+	}
+}, 10, 1 );
+
+// Avoid sending duplicate customer email when a Workshop order jumps from pending -> completed
 add_filter( 'woocommerce_email_enabled_customer_processing_order', function ( $enabled, $order ) {
 	if ( bv_is_workshop_order( $order ) ) {
 		return false;
@@ -66,14 +90,14 @@ add_filter( 'woocommerce_email_subject_customer_on_hold_order', function ( $subj
 	if ( ! is_a( $order, 'WC_Order' ) ) {
 		return $subject;
 	}
-	return sprintf( '[Ceramic Studio] Xác nhận đơn hàng #%s — Chờ thanh toán', $order->get_order_number() );
+	return sprintf( '[Ceramic Studio] Đơn hàng #%s đang chờ thanh toán', $order->get_order_number() );
 }, 10, 2 );
 
 add_filter( 'woocommerce_email_subject_customer_processing_order', function ( $subject, $order ) {
 	if ( ! is_a( $order, 'WC_Order' ) ) {
 		return $subject;
 	}
-	return sprintf( '[Ceramic Studio] Đơn hàng #%s đang được chuẩn bị tại xưởng', $order->get_order_number() );
+	return sprintf( '[Ceramic Studio] Thanh toán thành công — Đơn hàng #%s đã được xác nhận!', $order->get_order_number() );
 }, 10, 2 );
 
 add_filter( 'woocommerce_email_subject_customer_completed_order', function ( $subject, $order ) {
@@ -99,7 +123,7 @@ add_filter( 'woocommerce_email_heading_customer_processing_order', function ( $h
 	if ( ! is_a( $order, 'WC_Order' ) ) {
 		return $heading;
 	}
-	return sprintf( 'Xưởng Đang Chuẩn Bị Đơn Hàng #%s', $order->get_order_number() );
+	return sprintf( 'Thanh Toán & Đặt Hàng Thành Công #%s', $order->get_order_number() );
 }, 10, 2 );
 
 add_filter( 'woocommerce_email_heading_customer_completed_order', function ( $heading, $order ) {
@@ -179,7 +203,7 @@ add_action( 'woocommerce_email_before_order_table', function ( $order, $sent_to_
 	if ( 'customer_on_hold_order' === $email_id ) {
 		$intro = 'Xưởng đã tiếp nhận đơn hàng của bạn và đang chờ xác nhận thanh toán để tiến hành đóng gói chống sốc.';
 	} elseif ( 'customer_processing_order' === $email_id ) {
-		$intro = 'Đơn hàng của bạn đã được xác nhận. Các nghệ nhân tại xưởng đang kiểm tra kỹ men gốm và đóng gói chống sốc cẩn thận để gửi đến bạn.';
+		$intro = 'Thanh toán của bạn đã được xác nhận thành công! Các nghệ nhân tại xưởng đang kiểm tra kỹ men gốm và đóng gói chống sốc cẩn thận để gửi đến bạn.';
 	} elseif ( 'customer_completed_order' === $email_id ) {
 		$intro = 'Đơn hàng gốm của bạn đã hoàn tất. Ceramic Studio hy vọng tác phẩm sẽ mang lại sự bình yên và ấm áp cho không gian của bạn (bảo hành bể vỡ 100% trong quá trình vận chuyển).';
 	}

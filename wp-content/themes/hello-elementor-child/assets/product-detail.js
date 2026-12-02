@@ -169,10 +169,18 @@ jQuery(function ($) {
         e.preventDefault();
         btn.addClass('loading').css('opacity', '0.7');
 
+        // jQuery serialize() omits <button type="submit" name="add-to-cart" value="..."> on simple products
+        var postData = form.serialize();
+        var submitName = btn.attr('name');
+        var submitVal = btn.val();
+        if (submitName && submitVal && postData.indexOf(encodeURIComponent(submitName) + '=') === -1) {
+            postData += (postData ? '&' : '') + encodeURIComponent(submitName) + '=' + encodeURIComponent(submitVal);
+        }
+
         $.ajax({
             url: window.location.href,
             type: 'POST',
-            data: form.serialize(),
+            data: postData,
             success: function () {
                 btn.removeClass('loading').css('opacity', '1');
                 // Trigger fragment refresh and open mini-cart drawer

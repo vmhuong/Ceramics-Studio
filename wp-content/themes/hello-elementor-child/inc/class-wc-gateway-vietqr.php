@@ -48,6 +48,14 @@ function bv_define_vietqr_class() {
 			add_action( 'woocommerce_thankyou_' . $this->id, [ $this, 'thankyou_page' ] );
 			add_action( 'woocommerce_email_before_order_table', [ $this, 'email_instructions' ], 10, 3 );
 			add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_assets' ] );
+			add_filter( 'woocommerce_thankyou_order_received_text', [ $this, 'filter_thankyou_text' ], 10, 2 );
+		}
+
+		public function filter_thankyou_text( $text, $order ) {
+			if ( is_a( $order, 'WC_Order' ) && $this->id === $order->get_payment_method() && $order->has_status( [ 'pending', 'on-hold' ] ) ) {
+				return 'Đơn hàng của bạn đã được ghi nhận và đang <strong>chờ thanh toán chuyển khoản VietQR</strong>. Hệ thống sẽ tự động xác nhận ngay khi nhận được tiền.';
+			}
+			return $text;
 		}
 
 		public function init_form_fields() {
@@ -193,12 +201,19 @@ function bv_define_vietqr_class() {
 			$qr_url           = $this->get_vietqr_url( $order );
 			$transfer_content = trim( $this->prefix . ' ' . $order_id );
 			$total            = number_format( $order->get_total(), 0, ',', '.' ) . ' ₫';
+			$is_paid          = $order->has_status( [ 'processing', 'completed' ] );
 			?>
 			<div class="bv-vietqr-card" id="bv-vietqr-section">
 				<div class="bv-vietqr-header">
-					<span class="bv-vietqr-badge">Đặt hàng thành công</span>
-					<h3>Quét mã VietQR để thanh toán</h3>
-					<p class="bv-vietqr-sub">Mở ứng dụng ngân hàng bất kỳ để quét mã QR và hoàn tất thanh toán đơn hàng gốm của bạn.</p>
+					<?php if ( $is_paid ) : ?>
+						<span class="bv-vietqr-badge" style="background:#1e8e3e;color:#fff;">Đã thanh toán &amp; Đặt hàng thành công</span>
+						<h3>Thanh toán đã được xác nhận</h3>
+						<p class="bv-vietqr-sub">Cảm ơn bạn! Xưởng đã nhận được tiền chuyển khoản và đang tiến hành xử lý đơn hàng của bạn.</p>
+					<?php else : ?>
+						<span class="bv-vietqr-badge">Chờ thanh toán</span>
+						<h3>Quét mã VietQR để hoàn tất đặt hàng</h3>
+						<p class="bv-vietqr-sub">Đơn hàng đang ở trạng thái <strong>Chờ thanh toán</strong>. Mở ứng dụng ngân hàng để quét mã QR, hệ thống sẽ tự động xác nhận ngay khi nhận được tiền.</p>
+					<?php endif; ?>
 				</div>
 				<div class="bv-vietqr-body">
 					<div class="bv-vietqr-image-wrapper">
